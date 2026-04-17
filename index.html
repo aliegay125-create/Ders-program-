@@ -1,0 +1,613 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Eğitim Takip Platformu</title>
+    
+    <!-- Tailwind CSS (Arayüz ve Stil) -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- FontAwesome (İkonlar) -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <style>
+        /* Arayüz Animasyonları ve Kaydırma Çubuğu Stilleri */
+        body { font-family: system-ui, -apple-system, sans-serif; background-color: #f8fafc; }
+        .fade-in { animation: fadeIn 0.4s cubic-bezier(0.4, 0, 0.2, 1); }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        
+        ::-webkit-scrollbar { width: 8px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 10px; }
+        ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+        
+        .glass-nav { background: rgba(255, 255, 255, 0.95); backdrop-filter: blur(10px); }
+        .pb-safe { padding-bottom: env(safe-area-inset-bottom, 20px); }
+    </style>
+</head>
+<body class="text-slate-800 antialiased pb-20 md:pb-0">
+
+    <!-- Yükleme Ekranı -->
+    <div id="loading-screen" class="fixed inset-0 bg-white z-50 flex flex-col items-center justify-center transition-opacity duration-500">
+        <div class="w-16 h-16 border-4 border-indigo-100 border-t-indigo-600 rounded-full animate-spin mb-4"></div>
+        <p class="text-slate-500 font-bold animate-pulse">Veriler Yükleniyor...</p>
+    </div>
+
+    <!-- Bildirimler (Toast) -->
+    <div id="toast" class="fixed top-6 right-6 z-[100] px-5 py-3 rounded-xl shadow-xl border bg-white flex items-center gap-3 transition-all duration-300 transform -translate-y-4 opacity-0 hidden">
+        <span id="toast-icon"></span>
+        <span id="toast-message" class="font-bold text-sm"></span>
+    </div>
+
+    <!-- Masaüstü Navigasyon -->
+    <header class="bg-white border-b border-slate-200 sticky top-0 z-40 shadow-sm">
+        <div class="max-w-4xl mx-auto px-4 h-[72px] flex items-center justify-between">
+            <div class="flex items-center gap-3 text-indigo-600">
+                <div class="w-10 h-10 bg-indigo-100 rounded-xl flex items-center justify-center">
+                    <i class="fas fa-book-open text-xl"></i>
+                </div>
+                <h1 class="text-xl font-black tracking-tight">Eğitim Takip</h1>
+            </div>
+            <div class="hidden md:flex gap-2">
+                <button class="nav-btn-desktop px-5 py-2.5 rounded-xl text-sm font-bold transition-all" onclick="switchTab('dashboard')" data-tab="dashboard">
+                    <i class="fas fa-chart-pie mr-2"></i> Panel
+                </button>
+                <button class="nav-btn-desktop px-5 py-2.5 rounded-xl text-sm font-bold transition-all" onclick="switchTab('add')" data-tab="add">
+                    <i class="fas fa-plus-circle mr-2"></i> Yeni Ekle
+                </button>
+                <button class="nav-btn-desktop px-5 py-2.5 rounded-xl text-sm font-bold transition-all" onclick="switchTab('history')" data-tab="history">
+                    <i class="fas fa-history mr-2"></i> Geçmiş
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Ana İçerik -->
+    <main class="max-w-4xl mx-auto p-4 pt-8">
+        
+        <!-- PANEL BÖLÜMÜ -->
+        <section id="tab-dashboard" class="hidden fade-in space-y-6">
+            <h2 class="text-2xl font-black text-slate-800 mb-6 flex items-center gap-2">
+                <i class="fas fa-chart-line text-indigo-500"></i> Genel Durumun
+            </h2>
+            
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-5">
+                <div class="bg-white rounded-3xl shadow-sm border border-slate-100 p-6 flex items-center gap-5">
+                    <div class="w-14 h-14 rounded-2xl bg-blue-50 text-blue-600 flex items-center justify-center text-2xl shadow-inner">
+                        <i class="fas fa-bullseye"></i>
+                    </div>
+                    <div>
+                        <p class="text-xs font-bold uppercase tracking-wider text-slate-400">Çözülen Soru</p>
+                        <p id="stat-total-q" class="text-3xl font-black text-slate-800">0</p>
+                    </div>
+                </div>
+                
+                <div class="bg-white rounded-3xl shadow-sm border border-slate-100 p-6 flex items-center gap-5 relative overflow-hidden">
+                    <div class="absolute -right-4 -top-4 w-24 h-24 bg-indigo-50 rounded-full opacity-50"></div>
+                    <div class="w-14 h-14 rounded-2xl bg-indigo-50 text-indigo-600 flex items-center justify-center text-2xl shadow-inner relative z-10">
+                        <i class="fas fa-calculator"></i>
+                    </div>
+                    <div class="relative z-10">
+                        <p class="text-xs font-bold uppercase tracking-wider text-slate-400">Toplam Net</p>
+                        <p id="stat-total-net" class="text-3xl font-black text-slate-800">0.00</p>
+                    </div>
+                </div>
+
+                <div class="bg-white rounded-3xl shadow-sm border border-slate-100 p-6 flex items-center gap-5">
+                    <div class="w-14 h-14 rounded-2xl bg-amber-50 text-amber-500 flex items-center justify-center text-2xl shadow-inner">
+                        <i class="fas fa-award"></i>
+                    </div>
+                    <div class="overflow-hidden">
+                        <p class="text-xs font-bold uppercase tracking-wider text-slate-400">En Başarılı</p>
+                        <p id="stat-best-sub" class="text-lg font-black text-slate-800 truncate">-</p>
+                        <p id="stat-best-net" class="text-sm font-bold text-amber-500"></p>
+                    </div>
+                </div>
+            </div>
+
+            <div class="bg-white rounded-3xl shadow-sm border border-slate-100 p-6 md:p-8 mt-6">
+                <h3 class="text-lg font-bold text-slate-800 mb-6">Derslere Göre Soru Dağılımı</h3>
+                <div id="dashboard-breakdown" class="space-y-1">
+                    <!-- Dağılım verileri buraya gelecek -->
+                </div>
+            </div>
+        </section>
+
+        <!-- YENİ EKLE BÖLÜMÜ -->
+        <section id="tab-add" class="hidden fade-in max-w-2xl mx-auto">
+            <div class="bg-white p-6 md:p-10 rounded-[2rem] shadow-sm border border-slate-100 relative overflow-hidden">
+                <div class="absolute top-0 left-0 w-full h-2 bg-gradient-to-r from-indigo-500 via-purple-500 to-pink-500"></div>
+                
+                <h2 class="text-2xl font-black text-slate-800 mb-8 flex items-center gap-3">
+                    <div class="w-10 h-10 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center">
+                        <i class="fas fa-pencil-alt text-lg"></i>
+                    </div>
+                    Yeni Çalışma Ekle
+                </h2>
+
+                <form id="form-add" class="space-y-6">
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                        <div>
+                            <label class="block text-sm font-bold text-slate-600 mb-2">Ders Seçimi</label>
+                            <select id="input-subject" name="subject" class="w-full bg-slate-50 border border-slate-200 text-slate-800 font-bold rounded-xl px-4 py-3 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none transition-all appearance-none cursor-pointer">
+                                <!-- Seçenekler JS ile dolacak -->
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-sm font-bold text-slate-600 mb-2">Tarih</label>
+                            <input type="date" id="input-date" name="date" class="w-full bg-slate-50 border border-slate-200 text-slate-800 font-bold rounded-xl px-4 py-3 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none transition-all" required>
+                        </div>
+                    </div>
+
+                    <div>
+                        <label class="block text-sm font-bold text-slate-600 mb-2">Konu Adı</label>
+                        <input type="text" name="topic" placeholder="Örn: Üslü Sayılar, Hücre..." class="w-full bg-slate-50 border border-slate-200 text-slate-800 font-bold rounded-xl px-4 py-3 focus:ring-2 focus:ring-indigo-500 outline-none transition-all" required>
+                    </div>
+
+                    <div class="grid grid-cols-3 gap-4 pt-4 border-t border-slate-100">
+                        <div>
+                            <label class="block text-xs font-bold text-emerald-600 uppercase mb-2 text-center"><i class="fas fa-check mr-1"></i> Doğru</label>
+                            <input type="number" id="inp-correct" name="correct" min="0" placeholder="0" class="w-full bg-emerald-50 text-emerald-800 font-black text-center text-2xl rounded-2xl border border-emerald-200 py-3 focus:ring-2 focus:ring-emerald-500 outline-none transition-all shadow-inner" required>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold text-rose-600 uppercase mb-2 text-center"><i class="fas fa-times mr-1"></i> Yanlış</label>
+                            <input type="number" id="inp-incorrect" name="incorrect" min="0" placeholder="0" class="w-full bg-rose-50 text-rose-800 font-black text-center text-2xl rounded-2xl border border-rose-200 py-3 focus:ring-2 focus:ring-rose-500 outline-none transition-all shadow-inner" required>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold text-slate-500 uppercase mb-2 text-center"><i class="fas fa-minus mr-1"></i> Boş</label>
+                            <input type="number" name="blank" min="0" placeholder="0" class="w-full bg-slate-50 text-slate-800 font-black text-center text-2xl rounded-2xl border border-slate-200 py-3 focus:ring-2 focus:ring-slate-400 outline-none transition-all shadow-inner">
+                        </div>
+                    </div>
+
+                    <div class="bg-indigo-50 rounded-2xl p-5 flex justify-between items-center mt-2 border border-indigo-100">
+                        <span class="text-indigo-800 font-bold">Hesaplanan Net:</span>
+                        <span id="live-net-display" class="text-2xl font-black text-indigo-600">0.00</span>
+                    </div>
+
+                    <button type="submit" id="btn-submit" class="w-full py-4 bg-indigo-600 hover:bg-indigo-700 text-white font-bold rounded-2xl shadow-md transition-colors flex items-center justify-center gap-2 text-lg">
+                        <i class="fas fa-save"></i> Kaydet
+                    </button>
+                </form>
+            </div>
+        </section>
+
+        <!-- GEÇMİŞ BÖLÜMÜ -->
+        <section id="tab-history" class="hidden fade-in">
+            <div class="flex items-center justify-between mb-8">
+                <h2 class="text-2xl font-black text-slate-800 flex items-center gap-2">
+                    <i class="fas fa-history text-indigo-500"></i> Çalışma Geçmişi
+                </h2>
+            </div>
+            
+            <div id="history-container" class="pb-10">
+                <!-- Kayıtlar buraya JS ile gruplanarak gelecek -->
+            </div>
+        </section>
+
+    </main>
+
+    <!-- Mobil Alt Navigasyon -->
+    <nav class="md:hidden fixed bottom-0 left-0 right-0 glass-nav border-t border-slate-200 flex justify-around px-2 pt-2 pb-safe z-40 shadow-[0_-5px_15px_-10px_rgba(0,0,0,0.1)]">
+        <button class="nav-btn-mobile flex flex-col items-center p-2 w-full transition-colors" onclick="switchTab('dashboard')" data-tab="dashboard">
+            <i class="fas fa-chart-pie text-xl mb-1"></i>
+            <span class="text-[11px] font-bold">Panel</span>
+        </button>
+        <button class="nav-btn-mobile flex flex-col items-center p-2 w-full transition-colors relative" onclick="switchTab('add')" data-tab="add">
+            <div class="absolute -top-6 bg-indigo-600 text-white w-12 h-12 rounded-full flex items-center justify-center shadow-lg border-4 border-white">
+                <i class="fas fa-plus text-xl"></i>
+            </div>
+            <span class="text-[11px] font-bold mt-5">Ekle</span>
+        </button>
+        <button class="nav-btn-mobile flex flex-col items-center p-2 w-full transition-colors" onclick="switchTab('history')" data-tab="history">
+            <i class="fas fa-history text-xl mb-1"></i>
+            <span class="text-[11px] font-bold">Geçmiş</span>
+        </button>
+    </nav>
+
+    <!-- Silme Onay Modalı -->
+    <div id="modal-delete" class="hidden fixed inset-0 bg-slate-900/40 backdrop-blur-sm z-[100] flex items-center justify-center p-4 fade-in">
+        <div class="bg-white rounded-3xl p-6 md:p-8 max-w-sm w-full shadow-2xl">
+            <div class="w-16 h-16 bg-red-100 text-red-500 rounded-full flex items-center justify-center text-3xl mx-auto mb-4">
+                <i class="fas fa-exclamation-triangle"></i>
+            </div>
+            <h3 class="text-xl font-black text-center text-slate-800 mb-2">Emin misin?</h3>
+            <p class="text-center text-slate-500 mb-8 font-medium">Bu çalışma kaydını silmek istediğine emin misin? Bu işlem geri alınamaz.</p>
+            <div class="flex gap-3">
+                <button onclick="closeDeleteModal()" class="flex-1 py-3 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold rounded-xl transition-colors">İptal</button>
+                <button id="btn-confirm-delete" class="flex-1 py-3 bg-red-500 hover:bg-red-600 text-white font-bold rounded-xl shadow-md shadow-red-500/30 transition-colors">Evet, Sil</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Uygulama Mantığı (ES Modules) -->
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.1/firebase-app.js";
+        import { getAuth, signInAnonymously, signInWithCustomToken, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.8.1/firebase-auth.js";
+        import { getFirestore, collection, onSnapshot, addDoc, deleteDoc, doc } from "https://www.gstatic.com/firebasejs/10.8.1/firebase-firestore.js";
+
+        // --- Veriler & Ders Renkleri ---
+        const SUBJECTS = {
+            matematik: { id: 'matematik', name: 'Matematik', color: 'bg-blue-100 text-blue-700', border: 'border-blue-200', icon: 'fa-calculator' },
+            turkce: { id: 'turkce', name: 'Türkçe', color: 'bg-rose-100 text-rose-700', border: 'border-rose-200', icon: 'fa-book' },
+            fen: { id: 'fen', name: 'Fen Bilimleri', color: 'bg-emerald-100 text-emerald-700', border: 'border-emerald-200', icon: 'fa-flask' },
+            sosyal: { id: 'sosyal', name: 'Sosyal Bilgiler', color: 'bg-orange-100 text-orange-700', border: 'border-orange-200', icon: 'fa-globe-americas' },
+            ingilizce: { id: 'ingilizce', name: 'İngilizce', color: 'bg-purple-100 text-purple-700', border: 'border-purple-200', icon: 'fa-language' },
+            din: { id: 'din', name: 'Din Kültürü', color: 'bg-teal-100 text-teal-700', border: 'border-teal-200', icon: 'fa-mosque' },
+        };
+
+        const state = {
+            user: null,
+            records: [],
+            activeTab: 'dashboard'
+        };
+
+        // --- Firebase Kurulumu ---
+        const firebaseConfig = typeof __firebase_config !== 'undefined' ? JSON.parse(__firebase_config) : {};
+        const appId = typeof __app_id !== 'undefined' ? __app_id : 'egitim-takip-app';
+        
+        let app, auth, db;
+        try {
+            app = initializeApp(firebaseConfig);
+            auth = getAuth(app);
+            db = getFirestore(app);
+        } catch (e) {
+            console.error("Firebase Başlatılamadı. Kodu dışarıda kullanmak için kendi Firebase config'inizi eklemelisiniz.", e);
+        }
+
+        // --- UI Yardımcı Fonksiyonları ---
+        window.showToast = (message, type = 'success') => {
+            const toast = document.getElementById('toast');
+            document.getElementById('toast-message').innerText = message;
+            
+            const icon = document.getElementById('toast-icon');
+            icon.innerHTML = type === 'success' 
+                ? '<i class="fas fa-check-circle text-emerald-500 text-xl"></i>' 
+                : '<i class="fas fa-exclamation-circle text-rose-500 text-xl"></i>';
+            
+            toast.classList.remove('hidden');
+            // Timeout allowing display block to apply before animating
+            setTimeout(() => {
+                toast.classList.remove('opacity-0', '-translate-y-4');
+            }, 10);
+
+            setTimeout(() => {
+                toast.classList.add('opacity-0', '-translate-y-4');
+                setTimeout(() => toast.classList.add('hidden'), 300);
+            }, 3000);
+        };
+
+        window.switchTab = (tabId) => {
+            state.activeTab = tabId;
+            
+            // Tüm sekmeleri gizle, seçileni göster
+            ['dashboard', 'add', 'history'].forEach(id => {
+                document.getElementById('tab-' + id).classList.add('hidden');
+                document.getElementById('tab-' + id).classList.remove('fade-in');
+            });
+            
+            const activeSection = document.getElementById('tab-' + tabId);
+            activeSection.classList.remove('hidden');
+            // Trigger reflow for animation
+            void activeSection.offsetWidth;
+            activeSection.classList.add('fade-in');
+
+            // Buton Stillerini Güncelle
+            document.querySelectorAll('.nav-btn-desktop').forEach(btn => {
+                if (btn.dataset.tab === tabId) {
+                    btn.className = "nav-btn-desktop px-5 py-2.5 rounded-xl text-sm font-bold bg-indigo-50 text-indigo-700 transition-all";
+                } else {
+                    btn.className = "nav-btn-desktop px-5 py-2.5 rounded-xl text-sm font-bold text-slate-500 hover:bg-slate-50 transition-all";
+                }
+            });
+
+            document.querySelectorAll('.nav-btn-mobile').forEach(btn => {
+                if (btn.dataset.tab === tabId) {
+                    btn.classList.add('text-indigo-600');
+                    btn.classList.remove('text-slate-400');
+                } else {
+                    btn.classList.remove('text-indigo-600');
+                    btn.classList.add('text-slate-400');
+                }
+            });
+
+            // Gerekli görünümü çiz
+            if (tabId === 'dashboard') renderDashboard();
+            if (tabId === 'history') renderHistory();
+        };
+
+        // --- Modallar ---
+        let currentDeleteId = null;
+        window.openDeleteModal = (id) => {
+            currentDeleteId = id;
+            document.getElementById('modal-delete').classList.remove('hidden');
+        };
+        
+        window.closeDeleteModal = () => {
+            currentDeleteId = null;
+            document.getElementById('modal-delete').classList.add('hidden');
+        };
+
+        document.getElementById('btn-confirm-delete').addEventListener('click', async () => {
+            if(!currentDeleteId || !state.user) return;
+            const btn = document.getElementById('btn-confirm-delete');
+            btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i>';
+            btn.disabled = true;
+
+            try {
+                await deleteDoc(doc(db, 'artifacts', appId, 'users', state.user.uid, 'study_records', currentDeleteId));
+                showToast("Kayıt başarıyla silindi.", "success");
+            } catch (error) {
+                console.error(error);
+                showToast("Silinirken hata oluştu.", "error");
+            } finally {
+                btn.innerHTML = 'Evet, Sil';
+                btn.disabled = false;
+                closeDeleteModal();
+            }
+        });
+
+        // --- Veri İşleme & Render ---
+        function renderDashboard() {
+            let totalQ = 0, totalNet = 0;
+            const stats = {};
+            
+            Object.keys(SUBJECTS).forEach(k => {
+                stats[k] = { ...SUBJECTS[k], count: 0, net: 0 };
+            });
+
+            state.records.forEach(r => {
+                const qCount = r.correct + r.incorrect + r.blank;
+                totalQ += qCount;
+                totalNet += Number(r.net);
+                
+                if (stats[r.subject]) {
+                    stats[r.subject].count += qCount;
+                    stats[r.subject].net += Number(r.net);
+                }
+            });
+
+            document.getElementById('stat-total-q').innerText = totalQ;
+            document.getElementById('stat-total-net').innerText = totalNet.toFixed(2);
+
+            const best = Object.values(stats).sort((a, b) => b.net - a.net)[0];
+            if (best && best.net > 0) {
+                document.getElementById('stat-best-sub').innerText = best.name;
+                document.getElementById('stat-best-net').innerText = `${best.net.toFixed(2)} Net`;
+            } else {
+                document.getElementById('stat-best-sub').innerText = "-";
+                document.getElementById('stat-best-net').innerText = "";
+            }
+
+            // Soru Dağılım Çubukları
+            const breakdownHtml = Object.values(stats)
+                .filter(s => s.count > 0)
+                .sort((a, b) => b.count - a.count)
+                .map(sub => {
+                    const pct = Math.min((sub.count / totalQ) * 100, 100);
+                    const bgColor = sub.color.split(' ')[0].replace('100', '500'); // make color solid for bar
+                    
+                    return `
+                        <div class="flex items-center gap-4 text-sm py-2">
+                            <div class="w-28 font-bold text-slate-700 flex items-center gap-2 truncate">
+                                <div class="w-2 h-2 rounded-full ${bgColor}"></div> ${sub.name}
+                            </div>
+                            <div class="flex-1 h-2.5 bg-slate-100 rounded-full overflow-hidden">
+                                <div class="h-full rounded-full ${bgColor}" style="width: ${pct}%"></div>
+                            </div>
+                            <div class="w-10 text-right font-black text-slate-500">${sub.count}</div>
+                        </div>
+                    `;
+                }).join('');
+
+            document.getElementById('dashboard-breakdown').innerHTML = breakdownHtml || 
+                `<div class="text-center py-8 text-slate-400 font-medium"><i class="fas fa-inbox text-3xl mb-2 block opacity-50"></i> Henüz soru verisi bulunmuyor.</div>`;
+        }
+
+        function renderHistory() {
+            const container = document.getElementById('history-container');
+            if (state.records.length === 0) {
+                container.innerHTML = `
+                    <div class="bg-white rounded-3xl shadow-sm border border-slate-100 p-10 text-center">
+                        <div class="w-20 h-20 bg-slate-50 rounded-full flex items-center justify-center mx-auto mb-4 text-slate-300 text-3xl">
+                            <i class="fas fa-folder-open"></i>
+                        </div>
+                        <h3 class="text-xl font-bold text-slate-700 mb-2">Kayıt Bulunamadı</h3>
+                        <p class="text-slate-500">Çözdüğün soruları kaydettikçe burada tarihe göre sıralanmış olarak görebilirsin.</p>
+                    </div>`;
+                return;
+            }
+
+            // Tarihe göre gruplama (İSTEK 1)
+            const grouped = {};
+            state.records.forEach(r => {
+                const dateObj = new Date(r.date);
+                const dateStr = dateObj.toLocaleDateString('tr-TR', { day: 'numeric', month: 'long', year: 'numeric', weekday: 'long' });
+                if (!grouped[r.date]) grouped[r.date] = { label: dateStr, items: [] };
+                grouped[r.date].items.push(r);
+            });
+
+            // Tarihleri büyükten küçüğe sırala
+            const sortedDates = Object.keys(grouped).sort((a, b) => new Date(b) - new Date(a));
+
+            let html = '';
+            sortedDates.forEach(dateKey => {
+                const group = grouped[dateKey];
+                
+                html += `
+                <div class="relative pl-4 md:pl-8 border-l-2 border-indigo-100 mb-10 ml-2 md:ml-4">
+                    <div class="absolute -left-[17px] top-[-5px] bg-indigo-50 border-4 border-white text-indigo-500 w-8 h-8 rounded-full flex items-center justify-center shadow-sm">
+                        <i class="fas fa-calendar-day text-xs"></i>
+                    </div>
+                    <h3 class="text-sm font-black text-indigo-900 uppercase tracking-wider mb-5 ml-2">${group.label}</h3>
+                    <div class="space-y-4">
+                `;
+
+                group.items.forEach(record => {
+                    const sub = SUBJECTS[record.subject] || { name: record.subject, color: 'bg-slate-100 text-slate-700', border: 'border-slate-200', icon: 'fa-book' };
+                    
+                    html += `
+                        <div class="bg-white rounded-2xl shadow-sm border border-slate-100 p-4 md:p-5 flex flex-col sm:flex-row gap-4 items-start sm:items-center justify-between group hover:border-indigo-200 hover:shadow-md transition-all relative overflow-hidden">
+                            <div class="flex items-center gap-4 w-full sm:w-auto">
+                                <div class="w-12 h-12 flex-shrink-0 rounded-2xl flex items-center justify-center text-xl shadow-inner ${sub.color}">
+                                    <i class="fas ${sub.icon}"></i>
+                                </div>
+                                <div class="flex-1">
+                                    <span class="text-[10px] font-black px-2 py-0.5 rounded-lg mb-1 inline-block border ${sub.border} ${sub.color.split(' ')[1]}">
+                                        ${sub.name}
+                                    </span>
+                                    <h4 class="text-base md:text-lg font-black text-slate-800 leading-tight">${record.topic}</h4>
+                                </div>
+                            </div>
+
+                            <div class="flex items-center gap-4 md:gap-6 bg-slate-50/80 p-3 sm:p-0 rounded-xl w-full sm:w-auto justify-between sm:justify-end border border-slate-100 sm:border-none">
+                                <div class="text-center w-12">
+                                    <div class="text-sm font-black text-emerald-600">${record.correct}</div>
+                                    <div class="text-[9px] text-slate-400 font-bold uppercase tracking-wide">Doğru</div>
+                                </div>
+                                <div class="text-center w-12">
+                                    <div class="text-sm font-black text-rose-600">${record.incorrect}</div>
+                                    <div class="text-[9px] text-slate-400 font-bold uppercase tracking-wide">Yanlış</div>
+                                </div>
+                                <div class="text-center border-l border-slate-200 pl-4 md:pl-6 w-16">
+                                    <div class="text-lg font-black text-indigo-600">${Number(record.net).toFixed(2)}</div>
+                                    <div class="text-[9px] text-indigo-400 font-bold uppercase tracking-wide">Net</div>
+                                </div>
+
+                                <button onclick="openDeleteModal('${record.id}')" class="text-slate-300 hover:text-rose-500 hover:bg-rose-50 w-8 h-8 rounded-lg transition-all sm:opacity-0 group-hover:opacity-100 flex items-center justify-center focus:opacity-100 outline-none">
+                                    <i class="fas fa-trash-alt"></i>
+                                </button>
+                            </div>
+                        </div>
+                    `;
+                });
+
+                html += `</div></div>`;
+            });
+
+            container.innerHTML = html;
+        }
+
+        // --- Canlı Net Hesaplama ---
+        const updateLiveNet = () => {
+            const correct = Number(document.getElementById('inp-correct').value) || 0;
+            const incorrect = Number(document.getElementById('inp-incorrect').value) || 0;
+            const net = correct - (incorrect / 4);
+            document.getElementById('live-net-display').innerText = net.toFixed(2);
+        };
+        document.getElementById('inp-correct').addEventListener('input', updateLiveNet);
+        document.getElementById('inp-incorrect').addEventListener('input', updateLiveNet);
+
+        // --- Form Gönderimi ---
+        document.getElementById('form-add').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            if (!state.user) return;
+
+            const btn = document.getElementById('btn-submit');
+            btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Kaydediliyor...';
+            btn.disabled = true;
+
+            const fd = new FormData(e.target);
+            const correct = Number(fd.get('correct')) || 0;
+            const incorrect = Number(fd.get('incorrect')) || 0;
+            const blank = Number(fd.get('blank')) || 0;
+            const net = correct - (incorrect / 4);
+
+            const recordData = {
+                subject: fd.get('subject'),
+                topic: fd.get('topic'),
+                date: fd.get('date'),
+                correct,
+                incorrect,
+                blank,
+                net,
+                createdAt: new Date().toISOString()
+            };
+
+            try {
+                await addDoc(collection(db, 'artifacts', appId, 'users', state.user.uid, 'study_records'), recordData);
+                showToast("Çalışma başarıyla eklendi!", "success");
+                
+                // Formu sıfırla ama tarihi bugüne ayarla
+                e.target.reset();
+                document.getElementById('input-date').value = new Date().toISOString().split('T')[0];
+                updateLiveNet();
+                
+                // Geçmiş sekmesine geç
+                switchTab('history');
+            } catch (error) {
+                console.error(error);
+                showToast("Kayıt eklenirken hata oluştu.", "error");
+            } finally {
+                btn.innerHTML = '<i class="fas fa-save"></i> Kaydet';
+                btn.disabled = false;
+            }
+        });
+
+        // --- Başlangıç & Yetkilendirme ---
+        window.addEventListener('DOMContentLoaded', () => {
+            // Dersleri seçme kutusuna doldur
+            const selectHtml = Object.values(SUBJECTS).map(sub => 
+                `<option value="${sub.id}">${sub.name}</option>`
+            ).join('');
+            document.getElementById('input-subject').innerHTML = selectHtml;
+
+            // Tarihi bugüne ayarla
+            document.getElementById('input-date').value = new Date().toISOString().split('T')[0];
+
+            // Sekmeleri başlat
+            switchTab('dashboard');
+
+            // Firebase Auth Başlat
+            const initAuth = async () => {
+                if(!auth) return;
+                try {
+                    if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+                        await signInWithCustomToken(auth, __initial_auth_token);
+                    } else {
+                        await signInAnonymously(auth);
+                    }
+                } catch (error) {
+                    console.error("Auth error:", error);
+                    document.getElementById('loading-screen').innerHTML = "<p class='text-red-500 font-bold'>Bağlantı Hatası!</p>";
+                }
+            };
+            initAuth();
+        });
+
+        let unsubscribeSnapshot = null;
+        if(auth) {
+            onAuthStateChanged(auth, (user) => {
+                state.user = user;
+                if (user) {
+                    // Kullanıcı giriş yaptı, verileri dinle
+                    const recordsRef = collection(db, 'artifacts', appId, 'users', user.uid, 'study_records');
+                    
+                    if(unsubscribeSnapshot) unsubscribeSnapshot();
+                    
+                    unsubscribeSnapshot = onSnapshot(recordsRef, (snapshot) => {
+                        const data = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+                        // Hafızada tarihe göre sırala
+                        data.sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
+                        state.records = data;
+                        
+                        // Yükleme ekranını kaldır
+                        const loader = document.getElementById('loading-screen');
+                        loader.style.opacity = '0';
+                        setTimeout(() => loader.classList.add('hidden'), 500);
+
+                        // Aktif sekmeyi güncelle
+                        if(state.activeTab === 'dashboard') renderDashboard();
+                        if(state.activeTab === 'history') renderHistory();
+                    }, (error) => {
+                        console.error("Veri okuma hatası:", error);
+                    });
+                }
+            });
+        }
+    </script>
+</body>
+</html>
